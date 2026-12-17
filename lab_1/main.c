@@ -32,8 +32,9 @@ int main(void) {
     int p01[2];
     int p2p[2];
 
+
     if (pipe(p01) == -1 || pipe(p12) == -1 || pipe(p2p) == -1)
-        fail("Ошибка: не удалось создать канал pipe().\n");
+        fail("Ошибка: не удалось создать канал pipe().\n");   
 
     pid_t c1 = fork();
     if (c1 == -1) fail("Ошибка: fork() для child1 завершился неудачно.\n");
@@ -47,7 +48,7 @@ int main(void) {
         execl("./child1", "child1", (char *)NULL);
         fail("Ошибка: не удалось запустить ./child1.\n");
     }
-
+    
     pid_t c2 = fork();
     if (c2 == -1) {
         close(p01[1]); close(p12[0]); close(p2p[0]);
