@@ -1,0 +1,20 @@
+limit: 3
+mutexes: [mutex_1]
+jobs:
+  - id: job_1
+    cmd: 'sleep 0.1'
+  - id: job_2
+    cmd: 'sleep 0.1'
+  - id: job_3
+    cmd: 'sleep 0.1'
+  - id: job_4
+    deps: [job_1, job_2]
+    mutex: mutex_1
+    cmd: 'sleep 0.2'
+  - id: job_5
+    deps: [job_3]
+    mutex: mutex_1
+    cmd: 'sleep 0.2'
+  - id: job_6
+    deps: [job_4, job_5]
+    cmd: 'echo Result'
