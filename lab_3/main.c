@@ -1,140 +1,280 @@
 #define _POSIX_C_SOURCE 200809L
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/wait.h>
 #include <semaphore.h>
+#include <signal.h>
 #include <errno.h>
+#include <time.h>
 
 #define SIZE 4096
+
+#define ERROR(msg) \
+    ((void)write(STDERR_FILENO, msg "\n", sizeof(msg "\n") - 1))
+
+#define CHECK(call) \
+    do { \
+        if ((call) == -1) { \
+            ERROR(#call); \
+            status = 1; \
+        } \
+    } while (0)
 
 typedef struct {
     int n;
     char text[SIZE];
 } Data;
 
+void make_name(char *name, int index)
+{
+    char digits[32];
+    const char prefix[] = "/lab3_";
+    unsigned long pid = (unsigned long)getpid();
+
+    int i = 0, j = 0;
+
+    while (prefix[i]) {
+        name[i] = prefix[i];
+        i++;
+    }
+
+    do {
+        digits[j++] = '0' + pid % 10;
+        pid /= 10;
+    } while (pid);
+
+    while (j > 0)
+        name[i++] = digits[--j];
+
+    if (index >= 0) {
+        name[i++] = '_';
+        name[i++] = '0' + index;
+    }
+
+    name[i] = '\0';
+}
+
+int wait_done(sem_t *sem, pid_t pid[], int ending)
+{
+    while (1) {
+        struct timespec ts;
+
+        if (clock_gettime(CLOCK_REALTIME, &ts) == -1) {
+            ERROR("clock_gettime");
+            return -1;
+        }
+
+        ts.tv_sec++;
+
+        if (sem_timedwait(sem, &ts) == 0)
+            return 0;
+
+        if (errno == EINTR)
+            continue;
+
+        if (errno != ETIMEDOUT) {
+            ERROR("sem_timedwait");
+            return -1;
+        }
+
+        for (int i = 0; i < 2; i++) {
+            if (pid[i] <= 0)
+                continue;
+
+            int st;
+            pid_t r = waitpid(pid[i], &st, WNOHANG);
+
+            if (r == -1) {
+                if (errno == EINTR)
+                    continue;
+
+                ERROR("waitpid");
+                return -1;
+            }
+
+            if (r > 0) {
+                pid[i] = -1;
+
+                if (!ending || !WIFEXITED(st) ||
+                    WEXITSTATUS(st) != 0) {
+                    ERROR("Child process failed");
+                    return -1;
+                }
+            }
+        }
+    }
+}
+
 int main(void)
 {
     char name[64], semname[3][64];
 
-    snprintf(name, sizeof(name), "/lab3_%ld", (long)getpid());
-    for (int i = 0; i < 3; i++)
-        snprintf(semname[i], sizeof(semname[i]), "/lab3_%ld_%d", (long)getpid(), i);
+    make_name(name, -1);
 
-    int fd = -1, status = 1, started = 0;
+    for (int i = 0; i < 3; i++)
+        make_name(semname[i], i);
+
+    int fd = -1, status = 1;
+
     Data *d = MAP_FAILED;
-    sem_t *s[3] = { SEM_FAILED, SEM_FAILED, SEM_FAILED };
-    pid_t pid[2] = { -1, -1 };
+
+    sem_t *s[3] = {
+        SEM_FAILED, SEM_FAILED, SEM_FAILED
+    };
+
+    pid_t pid[2] = {-1, -1};
+
+    if (signal(SIGPIPE, SIG_IGN) == SIG_ERR) {
+        ERROR("signal");
+        goto cleanup;
+    }
 
     fd = shm_open(name, O_CREAT | O_EXCL | O_RDWR, 0600);
-    if (fd == -1 || ftruncate(fd, sizeof(Data)) == -1)
-        goto cleanup;
 
-    d = mmap(NULL, sizeof(Data), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-    if (d == MAP_FAILED)
+    if (fd == -1) {
+        ERROR("shm_open");
         goto cleanup;
+    }
+
+    if (ftruncate(fd, sizeof(Data)) == -1) {
+        ERROR("ftruncate");
+        goto cleanup;
+    }
+
+    d = mmap(NULL, sizeof(Data),
+             PROT_READ | PROT_WRITE,
+             MAP_SHARED, fd, 0);
+
+    if (d == MAP_FAILED) {
+        ERROR("mmap");
+        goto cleanup;
+    }
 
     for (int i = 0; i < 3; i++) {
-        s[i] = sem_open(semname[i], O_CREAT | O_EXCL, 0600, 0);
-        if (s[i] == SEM_FAILED)
+        s[i] = sem_open(semname[i],
+                        O_CREAT | O_EXCL, 0600, 0);
+
+        if (s[i] == SEM_FAILED) {
+            ERROR("sem_open");
             goto cleanup;
+        }
     }
 
     for (int i = 0; i < 2; i++) {
         pid[i] = fork();
-        if (pid[i] == -1)
+
+        if (pid[i] == -1) {
+            ERROR("fork");
             goto cleanup;
+        }
 
         if (pid[i] == 0) {
-            char index[2];
-            snprintf(index, sizeof(index), "%d", i);
             execl(i == 0 ? "./child1" : "./child2",
                   i == 0 ? "child1" : "child2",
-                  name, semname[0], semname[1], semname[2], (char *)NULL);
-            perror("exec");
+                  name, semname[0], semname[1],
+                  semname[2], (char *)NULL);
+
+            ERROR("execl");
             _exit(1);
         }
-        started++;
     }
 
-    status = 0;
+    for (int i = 0; i < 2; i++) {
+        if (wait_done(s[2], pid, 0) == -1)
+            goto cleanup;
+    }
 
     while (1) {
         ssize_t n = read(STDIN_FILENO, d->text, SIZE);
 
-        if (n < 0 && errno == EINTR)
-            continue;
+        if (n == -1) {
+            if (errno == EINTR)
+                continue;
 
-        if (n < 0) {
-            perror("read");
-            status = 1;
-            n = 0;
+            ERROR("read");
+            goto cleanup;
         }
 
         d->n = (int)n;
 
         if (sem_post(s[0]) == -1) {
-            status = 1;
-            break;
+            ERROR("sem_post");
+            goto cleanup;
         }
 
-        while (sem_wait(s[2]) == -1 && errno == EINTR) {
-        }
+        if (wait_done(s[2], pid, n == 0) == -1)
+            goto cleanup;
 
-        if (n <= 0)
+        if (n == 0)
             break;
 
         int off = 0;
-        while (off < d->n) {
-            ssize_t w = write(STDOUT_FILENO, d->text + off, (size_t)(d->n - off));
 
-            if (w < 0 && errno == EINTR)
+        while (off < d->n) {
+            ssize_t w = write(STDOUT_FILENO,
+                              d->text + off,
+                              d->n - off);
+
+            if (w == -1 && errno == EINTR)
                 continue;
 
             if (w <= 0) {
-                status = 1;
-                break;
+                ERROR("write");
+                goto cleanup;
             }
 
             off += (int)w;
         }
-
-        if (status)
-            break;
     }
+
+    status = 0;
 
 cleanup:
-    if (status)
-        perror("lab3");
 
-    if (status && started) {
-        for (int i = 0; i < started; i++)
-            kill(pid[i], SIGTERM);
+    if (status) {
+        for (int i = 0; i < 2; i++) {
+            if (pid[i] > 0) {
+                if (kill(pid[i], SIGTERM) == -1 &&
+                    errno != ESRCH)
+                    ERROR("kill");
+            }
+        }
     }
 
-    for (int i = 0; i < started; i++) {
+    for (int i = 0; i < 2; i++) {
+        if (pid[i] <= 0)
+            continue;
+
         int st;
-        if (waitpid(pid[i], &st, 0) == -1 || !WIFEXITED(st) || WEXITSTATUS(st) != 0)
+        pid_t r;
+
+        do {
+            r = waitpid(pid[i], &st, 0);
+        } while (r == -1 && errno == EINTR);
+
+        if (r == -1 || !WIFEXITED(st) ||
+            WEXITSTATUS(st) != 0) {
+            ERROR("Child process failed");
             status = 1;
+        }
     }
 
     for (int i = 0; i < 3; i++) {
-        if (s[i] != SEM_FAILED)
-            sem_close(s[i]);
-        sem_unlink(semname[i]);
+        if (s[i] != SEM_FAILED) {
+            CHECK(sem_close(s[i]));
+            CHECK(sem_unlink(semname[i]));
+        }
     }
 
     if (d != MAP_FAILED)
-        munmap(d, sizeof(Data));
+        CHECK(munmap(d, sizeof(Data)));
 
-    if (fd != -1)
-        close(fd);
-
-    shm_unlink(name);
+    if (fd != -1) {
+        CHECK(close(fd));
+        CHECK(shm_unlink(name));
+    }
 
     return status;
 }
