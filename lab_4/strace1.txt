@@ -50,11 +50,10 @@ mprotect(0x758bd743d000, 4096, PROT_READ) = 0
 mprotect(0x5e891729d000, 4096, PROT_READ) = 0
 mprotect(0x758bd7477000, 8192, PROT_READ) = 0
 prlimit64(0, RLIMIT_STACK, NULL, {rlim_cur=8192*1024, rlim_max=RLIM64_INFINITY}) = 0
-munmap(0x758bd7433000, 25572)           = 0
-write(1, "Library 1\n", 10)             = 10
-write(1, "1 a dx - derivative\n", 20)   = 20
-write(1, "2 x - Euler number\n", 19)    = 19
-read(0, "1", 1)                         = 1
+munmap(0x7ffed303fc47, 1)              = ? ERESTARTSYS (To be restarted if SA_RESTART is set)
+--- SIGHUP {si_signo=SIGHUP, si_code=SI_USER, si_pid=1433, si_uid=1000} ---
++++ killed by SIGHUP +++
+                        = 1
 read(0, " ", 1)                         = 1
 read(0, "0", 1)                         = 1
 read(0, ".", 1)                         = 1

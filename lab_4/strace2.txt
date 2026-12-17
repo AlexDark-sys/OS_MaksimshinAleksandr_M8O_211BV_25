@@ -58,15 +58,13 @@ write(1, "Library 1\n", 10)             = 10
 write(1, "0 - switch library\n", 19)    = 19
 write(1, "1 a dx - derivative\n", 20)   = 20
 write(1, "2 x - Euler number\n", 19)    = 19
-read(0, "1", 1)                         = 1
-read(0, " ", 1)                         = 1
-read(0, "1", 1)                         = 1
-read(0, " ", 1)                         = 1
-read(0, "0", 1)                         = 1
-read(0, ".", 1)                         = 1
-read(0, "1", 1)                         = 1
-read(0, "\n", 1)                        = 1
-write(1, "-", 1)                        = 1
+read(0, 0x7ffd263a5a97, 1)              = ? ERESTARTSYS (To be restarted if SA_RESTART is set)
+--- SIGHUP {si_signo=SIGHUP, si_code=SI_USER, si_pid=1433, si_uid=1000} ---
++++ killed by SIGHUP +++
+bfaab7, 1)              = ? ERESTARTSYS (To be restarted if SA_RESTART is set)
+--- SIGHUP {si_signo=SIGHUP, si_code=SI_USER, si_pid=1433, si_uid=1000} ---
++++ killed by SIGHUP +++
+                = 1
 write(1, "0", 1)                        = 1
 write(1, ".", 1)                        = 1
 write(1, "8", 1)                        = 1
@@ -150,4 +148,6 @@ close(3)                                = 0
 mprotect(0x713cc5d4a000, 4096, PROT_READ) = 0
 munmap(0x713cc5d3d000, 16408)           = 0
 write(1, "Library 1\n", 10)             = 10
-read(0, 
+read(0, 0x7ffe53508217, 1)              = ? ERESTARTSYS (To be restarted if SA_RESTART is set)
+--- SIGHUP {si_signo=SIGHUP, si_code=SI_USER, si_pid=1433, si_uid=1000} ---
++++ killed by SIGHUP +++

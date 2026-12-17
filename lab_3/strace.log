@@ -254,4 +254,13 @@
 9500  <... futex resumed>)              = 0
 9499  read(0,  <unfinished ...>
 9501  futex(0x70addeb67000, FUTEX_WAIT_BITSET|FUTEX_CLOCK_REALTIME, 0, NULL, FUTEX_BITSET_MATCH_ANY <unfinished ...>
-9500  futex(0x7fe204d6b000, FUTEX_WAIT_BITSET|FUTEX_CLOCK_REALTIME, 0, NULL, FUTEX_BITSET_MATCH_ANY
+9500  futex(0x7fe204d6b000, FUTEX_WAIT_BITSET|FUTEX_CLOCK_REALTIME, 0, NULL, FUTEX_BITSET_MATCH_ANY <unfinished ...>
+9501  <... futex resumed>)              = ? ERESTARTSYS (To be restarted if SA_RESTART is set)
+9499  <... read resumed>0x76b9dca69004, 4096) = ? ERESTARTSYS (To be restarted if SA_RESTART is set)
+9500  <... futex resumed>)              = ? ERESTARTSYS (To be restarted if SA_RESTART is set)
+9499  --- SIGHUP {si_signo=SIGHUP, si_code=SI_USER, si_pid=1433, si_uid=1000} ---
+9500  --- SIGHUP {si_signo=SIGHUP, si_code=SI_USER, si_pid=1433, si_uid=1000} ---
+9499  +++ killed by SIGHUP +++
+9501  --- SIGHUP {si_signo=SIGHUP, si_code=SI_USER, si_pid=1433, si_uid=1000} ---
+9501  +++ killed by SIGHUP +++
+9500  +++ killed by SIGHUP +++
